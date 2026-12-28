@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.TeachingClassMapper">
+
+    <sql id="voCols">
+        tc.id, tc.course_id, tc.teacher_id, tc.semester_id, tc.class_name, tc.capacity, tc.schedule_day,
+        tc.start_section, tc.end_section, tc.start_week, tc.end_week, tc.location, tc.status, tc.create_time,
+        c.course_no, c.name AS course_name, c.credit, c.course_type, c.college_id,
+        t.name AS teacher_name, se.code AS semester_code, se.name AS semester_name, col.name AS college_name,
+        (SELECT COUNT(*) FROM enrollment e WHERE e.teaching_class_id = tc.id AND e.status = 1) AS enrolled_count
+    </sql>
+
+    <sql id="joins">
+        FROM teaching_class tc
+        JOIN course c ON tc.course_id = c.id
+        JOIN teacher t ON tc.teacher_id = t.id
+        JOIN semester se ON tc.semester_id = se.id
+        JOIN college col ON c.college_id = col.id
+    </sql>
+
+    <sql id="filters">
+        <where>
+            <if test="semesterId != null">AND tc.semester_id = #{semesterId}</if>
+            <if test="teacherId != null">AND tc.teacher_id = #{teacherId}</if>
+            <if test="courseId != null">AND tc.course_id = #{courseId}</if>
+            <if test="collegeId != null">AND c.college_id = #{collegeId}</if>
+            <if test="status != null">AND tc.status = #{status}</if>
+            <if test="keyword != null and keyword != ''">
+                AND (c.name LIKE CONCAT('%', #{keyword}, '%') OR c.course_no LIKE CONCAT('%', #{keyword}, '%')
+                     OR tc.class_name LIKE CONCAT('%', #{keyword}, '%') OR t.name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+    </sql>
+
+    <select id="list" resultType="TeachingClassVO">
+        SELECT <include refid="voCols"/>
+        <include refid="joins"/>
+        <include refid="filters"/>
+        ORDER BY se.start_date DESC, c.course_no, tc.id
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+        <include refid="joins"/>
+        <include refid="filters"/>
+    </select>
+
+    <select id="findVOById" resultType="TeachingClassVO">
+        SELECT <include refid="voCols"/>
+        <include refid="joins"/>
+        WHERE tc.id = #{id}
+    </select>
+
+    <select id="findById" resultType="TeachingClass">
+        SELECT * FROM teaching_class WHERE id = #{id}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO teaching_class (course_id, teacher_id, semester_id, class_name, capacity, schedule_day,
+                                    start_section, end_section, start_week, end_week, location, status)
+        VALUES (#{courseId}, #{teacherId}, #{semesterId}, #{className}, #{capacity}, #{scheduleDay},
+                #{startSection}, #{endSection}, #{startWeek}, #{endWeek}, #{location}, #{status})
+    </insert>
+
+    <update id="update">
+        UPDATE teaching_class
+        SET course_id = #{courseId}, teacher_id = #{teacherId}, semester_id = #{semesterId},
+            class_name = #{className}, capacity = #{capacity}, schedule_day = #{scheduleDay},
+            start_section = #{startSection}, end_section = #{endSection}, start_week = #{startWeek},
+            end_week = #{endWeek}, location = #{location}, status = #{status}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM teaching_class WHERE id = #{id}
+    </delete>
+
+    <select id="countEnrollments" resultType="int">
+        SELECT COUNT(*) FROM enrollment WHERE teaching_class_id = #{teachingClassId}
+    </select>
+
+    <select id="listAvailable" resultType="AvailableCourseVO">
+        SELECT tc.id AS teaching_class_id, c.id AS course_id, tc.class_name AS tc_name, c.course_no, c.name AS course_name,
+               c.credit, c.course_type, t.name AS teacher_name, tc.capacity,
+               tc.schedule_day, tc.start_section, tc.end_section, tc.start_week, tc.end_week, tc.location,
+               (SELECT COUNT(*) FROM enrollment e WHERE e.teaching_class_id = tc.id AND e.status = 1) AS enrolled_count
+        FROM teaching_class tc
+        JOIN course c ON tc.course_id = c.id
+        JOIN teacher t ON tc.teacher_id = t.id
+        WHERE tc.semester_id = #{semesterId} AND tc.status = 1 AND c.status = 1
+        <if test="keyword != null and keyword != ''">
+            AND (c.name LIKE CONCAT('%', #{keyword}, '%') OR c.course_no LIKE CONCAT('%', #{keyword}, '%')
+                 OR t.name LIKE CONCAT('%', #{keyword}, '%'))
+        </if>
+        ORDER BY c.course_no, tc.id
+    </select>
+</mapper>

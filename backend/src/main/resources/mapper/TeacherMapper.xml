@@ -1,0 +1,53 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.TeacherMapper">
+
+    <select id="list" resultType="TeacherVO">
+        SELECT t.id, t.user_id, t.teacher_no, t.name, t.gender, t.title, t.college_id, t.phone, t.email, t.create_time,
+               c.name AS college_name
+        FROM teacher t
+        JOIN college c ON t.college_id = c.id
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (t.name LIKE CONCAT('%', #{keyword}, '%') OR t.teacher_no LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="collegeId != null">AND t.college_id = #{collegeId}</if>
+        </where>
+        ORDER BY t.id
+    </select>
+
+    <select id="findById" resultType="Teacher">
+        SELECT * FROM teacher WHERE id = #{id}
+    </select>
+
+    <select id="findByUserId" resultType="Teacher">
+        SELECT * FROM teacher WHERE user_id = #{userId}
+    </select>
+
+    <select id="findByTeacherNo" resultType="Teacher">
+        SELECT * FROM teacher WHERE teacher_no = #{teacherNo}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO teacher (user_id, teacher_no, name, gender, title, college_id, phone, email)
+        VALUES (#{userId}, #{teacherNo}, #{name}, #{gender}, #{title}, #{collegeId}, #{phone}, #{email})
+    </insert>
+
+    <update id="update">
+        UPDATE teacher SET name = #{name}, gender = #{gender}, title = #{title}, college_id = #{collegeId},
+                           phone = #{phone}, email = #{email}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM teacher WHERE id = #{id}
+    </delete>
+
+    <select id="countTeachingClasses" resultType="int">
+        SELECT COUNT(*) FROM teaching_class WHERE teacher_id = #{teacherId}
+    </select>
+
+    <select id="countByCollege" resultType="int">
+        SELECT COUNT(*) FROM teacher WHERE college_id = #{collegeId}
+    </select>
+</mapper>

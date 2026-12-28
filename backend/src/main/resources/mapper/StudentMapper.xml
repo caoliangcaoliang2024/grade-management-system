@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.StudentMapper">
+
+    <sql id="filters">
+        <where>
+            <if test="keyword != null and keyword != ''">
+                AND (s.name LIKE CONCAT('%', #{keyword}, '%') OR s.student_no LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+            <if test="classId != null">AND s.class_id = #{classId}</if>
+            <if test="majorId != null">AND m.id = #{majorId}</if>
+            <if test="collegeId != null">AND co.id = #{collegeId}</if>
+        </where>
+    </sql>
+
+    <select id="list" resultType="StudentVO">
+        SELECT s.id, s.user_id, s.student_no, s.name, s.gender, s.class_id, s.phone, s.email, s.status, s.create_time,
+               cl.name AS class_name, m.name AS major_name, co.name AS college_name, cl.grade
+        FROM student s
+        JOIN clazz cl ON s.class_id = cl.id
+        JOIN major m ON cl.major_id = m.id
+        JOIN college co ON m.college_id = co.id
+        <include refid="filters"/>
+        ORDER BY s.student_no
+        LIMIT #{offset}, #{size}
+    </select>
+
+    <select id="count" resultType="long">
+        SELECT COUNT(*)
+        FROM student s
+        JOIN clazz cl ON s.class_id = cl.id
+        JOIN major m ON cl.major_id = m.id
+        JOIN college co ON m.college_id = co.id
+        <include refid="filters"/>
+    </select>
+
+    <select id="findVOById" resultType="StudentVO">
+        SELECT s.id, s.user_id, s.student_no, s.name, s.gender, s.class_id, s.phone, s.email, s.status, s.create_time,
+               cl.name AS class_name, m.name AS major_name, co.name AS college_name, cl.grade
+        FROM student s
+        JOIN clazz cl ON s.class_id = cl.id
+        JOIN major m ON cl.major_id = m.id
+        JOIN college co ON m.college_id = co.id
+        WHERE s.id = #{id}
+    </select>
+
+    <select id="findById" resultType="Student">
+        SELECT * FROM student WHERE id = #{id}
+    </select>
+
+    <select id="findByUserId" resultType="Student">
+        SELECT * FROM student WHERE user_id = #{userId}
+    </select>
+
+    <select id="findByStudentNo" resultType="Student">
+        SELECT * FROM student WHERE student_no = #{studentNo}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO student (user_id, student_no, name, gender, class_id, phone, email, status)
+        VALUES (#{userId}, #{studentNo}, #{name}, #{gender}, #{classId}, #{phone}, #{email}, #{status})
+    </insert>
+
+    <update id="update">
+        UPDATE student SET name = #{name}, gender = #{gender}, class_id = #{classId},
+                           phone = #{phone}, email = #{email}, status = #{status}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM student WHERE id = #{id}
+    </delete>
+
+    <select id="countEnrollments" resultType="long">
+        SELECT COUNT(*) FROM enrollment WHERE student_id = #{studentId}
+    </select>
+</mapper>

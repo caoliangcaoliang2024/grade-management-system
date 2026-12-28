@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.SemesterMapper">
+
+    <select id="list" resultType="Semester">
+        SELECT * FROM semester ORDER BY start_date DESC
+    </select>
+
+    <select id="findById" resultType="Semester">
+        SELECT * FROM semester WHERE id = #{id}
+    </select>
+
+    <select id="findCurrent" resultType="Semester">
+        SELECT * FROM semester WHERE is_current = 1 ORDER BY start_date DESC LIMIT 1
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO semester (code, name, start_date, end_date, is_current)
+        VALUES (#{code}, #{name}, #{startDate}, #{endDate}, #{isCurrent})
+    </insert>
+
+    <update id="update">
+        UPDATE semester SET code = #{code}, name = #{name}, start_date = #{startDate}, end_date = #{endDate}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM semester WHERE id = #{id}
+    </delete>
+
+    <update id="clearCurrent">
+        UPDATE semester SET is_current = 0
+    </update>
+
+    <update id="setCurrent">
+        UPDATE semester SET is_current = 1 WHERE id = #{id}
+    </update>
+
+    <select id="countTeachingClasses" resultType="int">
+        SELECT COUNT(*) FROM teaching_class WHERE semester_id = #{semesterId}
+    </select>
+</mapper>

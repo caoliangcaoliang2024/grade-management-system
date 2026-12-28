@@ -1,0 +1,76 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.EnrollmentMapper">
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO enrollment (teaching_class_id, student_id, status, enroll_time)
+        VALUES (#{teachingClassId}, #{studentId}, #{status}, #{enrollTime})
+    </insert>
+
+    <select id="findById" resultType="Enrollment">
+        SELECT * FROM enrollment WHERE id = #{id}
+    </select>
+
+    <select id="findByStudentAndTc" resultType="Enrollment">
+        SELECT * FROM enrollment
+        WHERE student_id = #{studentId} AND teaching_class_id = #{teachingClassId}
+        ORDER BY id DESC LIMIT 1
+    </select>
+
+    <select id="listByStudent" resultType="EnrollmentVO">
+        SELECT e.id AS enrollment_id, e.teaching_class_id, tc.class_name AS tc_name,
+               c.course_no, c.name AS course_name, c.credit, c.course_type, t.name AS teacher_name,
+               tc.schedule_day, tc.start_section, tc.end_section, tc.start_week, tc.end_week, tc.location,
+               tc.semester_id, se.code AS semester_code, e.enroll_time,
+               sc.usual_score, sc.exam_score, sc.total_score, sc.grade_point,
+               sc.status AS score_status, sc.remark,
+               CASE WHEN sc.status = 2 THEN 1 ELSE 0 END AS published
+        FROM enrollment e
+        JOIN teaching_class tc ON e.teaching_class_id = tc.id
+        JOIN course c ON tc.course_id = c.id
+        JOIN teacher t ON tc.teacher_id = t.id
+        JOIN semester se ON tc.semester_id = se.id
+        LEFT JOIN score sc ON sc.enrollment_id = e.id
+        WHERE e.student_id = #{studentId} AND e.status = 1
+        <if test="semesterId != null">AND tc.semester_id = #{semesterId}</if>
+        ORDER BY se.start_date DESC, e.id
+    </select>
+
+    <select id="listRoster" resultType="RosterVO">
+        SELECT e.id AS enrollment_id, sc.id AS score_id, st.id AS student_id, st.student_no,
+               st.name AS student_name, cl.name AS student_class,
+               sc.usual_score, sc.exam_score, sc.total_score, sc.grade_point,
+               sc.status, sc.remark, sc.input_time, sc.submit_time, sc.audit_time
+        FROM enrollment e
+        JOIN student st ON e.student_id = st.id
+        JOIN clazz cl ON st.class_id = cl.id
+        LEFT JOIN score sc ON sc.enrollment_id = e.id
+        WHERE e.teaching_class_id = #{teachingClassId} AND e.status = 1
+        ORDER BY cl.name, st.student_no
+    </select>
+
+    <update id="updateStatus">
+        UPDATE enrollment SET status = #{status}, drop_time = #{dropTime} WHERE id = #{id}
+    </update>
+
+    <select id="countSameCourse" resultType="int">
+        SELECT COUNT(*)
+        FROM enrollment e
+        JOIN teaching_class tc ON e.teaching_class_id = tc.id
+        WHERE e.student_id = #{studentId} AND e.status = 1
+          AND tc.course_id = #{courseId} AND tc.semester_id = #{semesterId}
+    </select>
+
+    <select id="countPassedCourse" resultType="int">
+        SELECT COUNT(*)
+        FROM enrollment e
+        JOIN teaching_class tc ON e.teaching_class_id = tc.id
+        JOIN score sc ON sc.enrollment_id = e.id
+        WHERE e.student_id = #{studentId} AND e.status = 1
+          AND tc.course_id = #{courseId} AND sc.status = 2 AND sc.total_score &gt;= 60
+    </select>
+
+    <select id="countActiveByTc" resultType="int">
+        SELECT COUNT(*) FROM enrollment WHERE teaching_class_id = #{teachingClassId} AND status = 1
+    </select>
+</mapper>

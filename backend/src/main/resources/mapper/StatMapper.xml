@@ -1,0 +1,200 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.StatMapper">
+
+    <select id="overviewCounts" resultType="map">
+        SELECT
+            (SELECT COUNT(*) FROM student WHERE status = 1) AS studentCount,
+            (SELECT COUNT(*) FROM teacher) AS teacherCount,
+            (SELECT COUNT(*) FROM course) AS courseCount,
+            (SELECT COUNT(*) FROM teaching_class) AS teachingClassCount,
+            (SELECT COUNT(*) FROM enrollment WHERE status = 1) AS enrollmentCount,
+            (SELECT COUNT(*) FROM college) AS collegeCount,
+            (SELECT COUNT(*) FROM major) AS majorCount,
+            (SELECT COUNT(*) FROM clazz) AS classCount
+    </select>
+
+    <select id="scoreOverview" resultType="map">
+        SELECT COUNT(*) AS scoreCount,
+               ROUND(AVG(sc.total_score), 2) AS avgScore,
+               MAX(sc.total_score) AS maxScore,
+               MIN(sc.total_score) AS minScore,
+               ROUND(SUM(CASE WHEN sc.total_score >= 60 THEN 1 ELSE 0 END) * 100.0 / NULLIF(COUNT(*), 0), 1) AS passRate,
+               ROUND(SUM(CASE WHEN sc.total_score >= 80 THEN 1 ELSE 0 END) * 100.0 / NULLIF(COUNT(*), 0), 1) AS goodRate,
+               ROUND(SUM(CASE WHEN sc.total_score >= 90 THEN 1 ELSE 0 END) * 100.0 / NULLIF(COUNT(*), 0), 1) AS excellentRate
+        FROM score sc
+        JOIN enrollment e ON sc.enrollment_id = e.id AND e.status = 1
+        JOIN teaching_class tc ON e.teaching_class_id = tc.id
+        WHERE sc.status = 2
+        <if test="semesterId != null">AND tc.semester_id = #{semesterId}</if>
+    </select>
+
+    <select id="collegeStats" resultType="map">
+        SELECT co.name AS name, COUNT(*) AS count,
+               ROUND(AVG(sc.total_score), 1) AS avgScore,
+               ROUND(SUM(CASE WHEN sc.total_score >= 60 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 1) AS passRate
+        FROM score sc
+        JOIN enrollment e ON sc.enrollment_id = e.id AND e.status = 1
+        JOIN teaching_class tc ON e.teaching_class_id = tc.id
+        JOIN course c ON tc.course_id = c.id
+        JOIN college co ON c.college_id = co.id
+        WHERE sc.status = 2
+        <if test="semesterId != null">AND tc.semester_id = #{semesterId}</if>
+        GROUP BY co.id, co.name
+        ORDER BY avgScore DESC
+    </select>
+
+    <select id="scoreDistribution" resultType="map">
+        SELECT CASE
+                   WHEN sc.total_score >= 90 THEN '优秀(90-100)'
+                   WHEN sc.total_score >= 80 THEN '良好(80-89)'
+                   WHEN sc.total_score >= 70 THEN '中等(70-79)'
+                   WHEN sc.total_score >= 60 THEN '及格(60-69)'
+                   ELSE '不及格(&lt;60)'
+               END AS name,
+               COUNT(*) AS value
+        FROM score sc
+        JOIN enrollment e ON sc.enrollment_id = e.id AND e.status = 1
+        JOIN teaching_class tc ON e.teaching_class_id = tc.id
+        WHERE sc.status = 2
+        <if test="semesterId != null">AND tc.semester_id = #{semesterId}</if>
+        GROUP BY name
+        ORDER BY FIELD(name, '优秀(90-100)', '良好(80-89)', '中等(70-79)', '及格(60-69)', '不及格(&lt;60)')
+    </select>
+
+    <select id="semesterTrend" resultType="map">
+        SELECT se.name AS semester, se.code AS code, COUNT(*) AS count,
+               ROUND(AVG(sc.total_score), 1) AS avgScore,
+               ROUND(SUM(CASE WHEN sc.total_score >= 60 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 1) AS passRate
+        FROM score sc
+        JOIN enrollment e ON sc.enrollment_id = e.id AND e.status = 1
+        JOIN teaching_class tc ON e.teaching_class_id = tc.id
+        JOIN semester se ON tc.semester_id = se.id
+        WHERE sc.status = 2
+        GROUP BY se.id, se.name, se.code, se.start_date
+        ORDER BY se.start_date
+    </select>
+
+    <select id="topCourses" resultType="map">
+        SELECT c.name AS name, COUNT(*) AS count,
+               ROUND(AVG(sc.total_score), 1) AS avgScore,
+               ROUND(SUM(CASE WHEN sc.total_score &lt; 60 THEN 1 ELSE 0 END) * 100.0 / COUNT(*), 1) AS failRate
+        FROM score sc
+        JOIN enrollment e ON sc.enrollment_id = e.id AND e.status = 1
+        JOIN teaching_class tc ON e.teaching_class_id = tc.id
+        JOIN course c ON tc.course_id = c.id
+        WHERE sc.status = 2
+        GROUP BY c.id, c.name
+        ORDER BY avgScore DESC, count DESC
+        LIMIT #{limit}
+    </select>
+
+    <select id="tcScoreDistribution" resultType="map">
+        SELECT CASE
+                   WHEN sc.total_score >= 90 THEN '优秀(90-100)'
+                   WHEN sc.total_score >= 80 THEN '良好(80-89)'
+                   WHEN sc.total_score >= 70 THEN '中等(70-79)'
+                   WHEN sc.total_score >= 60 THEN '及格(60-69)'
+                   ELSE '不及格(&lt;60)'
+               END AS name,
+               COUNT(*) AS value
+        FROM score sc
+        JOIN enrollment e ON sc.enrollment_id = e.id AND e.status = 1
+        WHERE sc.status = 2 AND e.teaching_class_id = #{teachingClassId}
+        GROUP BY name
+        ORDER BY FIELD(name, '优秀(90-100)', '良好(80-89)', '中等(70-79)', '及格(60-69)', '不及格(&lt;60)')
+    </select>
+
+    <select id="tcScoreSummary" resultType="map">
+        SELECT COUNT(*) AS count,
+               ROUND(AVG(sc.total_score), 1) AS avgScore,
+               MAX(sc.total_score) AS maxScore,
+               MIN(sc.total_score) AS minScore,
+               ROUND(SUM(CASE WHEN sc.total_score >= 60 THEN 1 ELSE 0 END) * 100.0 / NULLIF(COUNT(*), 0), 1) AS passRate,
+               ROUND(SUM(CASE WHEN sc.total_score >= 90 THEN 1 ELSE 0 END) * 100.0 / NULLIF(COUNT(*), 0), 1) AS excellentRate,
+               SUM(CASE WHEN sc.total_score &lt; 60 THEN 1 ELSE 0 END) AS failCount
+        FROM score sc
+        JOIN enrollment e ON sc.enrollment_id = e.id AND e.status = 1
+        WHERE sc.status = 2 AND e.teaching_class_id = #{teachingClassId}
+    </select>
+
+    <select id="teacherOverview" resultType="map">
+        SELECT
+            (SELECT COUNT(*) FROM teaching_class WHERE teacher_id = #{teacherId}) AS classCount,
+            (SELECT COUNT(DISTINCT e.student_id) FROM enrollment e
+                JOIN teaching_class tc ON e.teaching_class_id = tc.id
+                WHERE tc.teacher_id = #{teacherId} AND e.status = 1) AS studentCount,
+            (SELECT COUNT(*) FROM score sc
+                JOIN enrollment e ON sc.enrollment_id = e.id AND e.status = 1
+                JOIN teaching_class tc ON e.teaching_class_id = tc.id
+                WHERE tc.teacher_id = #{teacherId} AND sc.status = 1) AS auditingCount,
+            (SELECT COUNT(*) FROM score sc
+                JOIN enrollment e ON sc.enrollment_id = e.id AND e.status = 1
+                JOIN teaching_class tc ON e.teaching_class_id = tc.id
+                WHERE tc.teacher_id = #{teacherId} AND sc.status = 3) AS rejectedCount,
+            (SELECT COUNT(*) FROM score sc
+                JOIN enrollment e ON sc.enrollment_id = e.id AND e.status = 1
+                JOIN teaching_class tc ON e.teaching_class_id = tc.id
+                WHERE tc.teacher_id = #{teacherId} AND sc.status IN (0, 3)) AS todoCount,
+            (SELECT ROUND(AVG(sc.total_score), 1) FROM score sc
+                JOIN enrollment e ON sc.enrollment_id = e.id AND e.status = 1
+                JOIN teaching_class tc ON e.teaching_class_id = tc.id
+                WHERE tc.teacher_id = #{teacherId} AND sc.status = 2) AS avgScore
+    </select>
+
+    <select id="studentSemesterStats" resultType="map">
+        SELECT se.id AS semesterId, se.name AS semesterName, se.code AS semesterCode,
+               COUNT(*) AS courseCount,
+               ROUND(AVG(sc.total_score), 1) AS avgScore,
+               ROUND(SUM(CASE WHEN sc.total_score >= 60 THEN c.credit ELSE 0 END), 1) AS earnedCredits,
+               ROUND(SUM(sc.grade_point * c.credit) / SUM(c.credit), 2) AS gpa
+        FROM score sc
+        JOIN enrollment e ON sc.enrollment_id = e.id AND e.status = 1
+        JOIN teaching_class tc ON e.teaching_class_id = tc.id
+        JOIN course c ON tc.course_id = c.id
+        JOIN semester se ON tc.semester_id = se.id
+        WHERE e.student_id = #{studentId} AND sc.status = 2
+        GROUP BY se.id, se.name, se.code, se.start_date
+        ORDER BY se.start_date
+    </select>
+
+    <select id="studentOverall" resultType="map">
+        SELECT COUNT(*) AS courseCount,
+               ROUND(AVG(sc.total_score), 1) AS avgScore,
+               ROUND(SUM(c.credit), 1) AS totalCredits,
+               ROUND(SUM(CASE WHEN sc.total_score >= 60 THEN c.credit ELSE 0 END), 1) AS earnedCredits,
+               ROUND(SUM(sc.grade_point * c.credit) / NULLIF(SUM(c.credit), 0), 2) AS gpa,
+               SUM(CASE WHEN sc.total_score &lt; 60 THEN 1 ELSE 0 END) AS failCount
+        FROM score sc
+        JOIN enrollment e ON sc.enrollment_id = e.id AND e.status = 1
+        JOIN teaching_class tc ON e.teaching_class_id = tc.id
+        JOIN course c ON tc.course_id = c.id
+        WHERE e.student_id = #{studentId} AND sc.status = 2
+    </select>
+
+    <select id="studentRankInClass" resultType="long">
+        SELECT COUNT(*) + 1
+        FROM (
+            SELECT e.student_id, ROUND(SUM(sc.grade_point * c.credit) / SUM(c.credit), 2) AS gpa
+            FROM score sc
+            JOIN enrollment e ON sc.enrollment_id = e.id AND e.status = 1
+            JOIN teaching_class tc ON e.teaching_class_id = tc.id
+            JOIN course c ON tc.course_id = c.id
+            JOIN student st ON e.student_id = st.id
+            WHERE sc.status = 2 AND st.class_id = #{classId}
+            GROUP BY e.student_id
+        ) t
+        WHERE t.gpa &gt; (
+            SELECT ROUND(SUM(sc.grade_point * c.credit) / SUM(c.credit), 2)
+            FROM score sc
+            JOIN enrollment e ON sc.enrollment_id = e.id AND e.status = 1
+            JOIN teaching_class tc ON e.teaching_class_id = tc.id
+            JOIN course c ON tc.course_id = c.id
+            WHERE e.student_id = #{studentId} AND sc.status = 2
+        )
+    </select>
+
+    <select id="classStudentCount" resultType="long">
+        SELECT COUNT(*) FROM student WHERE class_id = #{classId} AND status = 1
+    </select>
+</mapper>

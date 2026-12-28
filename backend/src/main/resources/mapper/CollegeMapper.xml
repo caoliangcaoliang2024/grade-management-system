@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.CollegeMapper">
+
+    <select id="list" resultType="College">
+        SELECT * FROM college ORDER BY id
+    </select>
+
+    <select id="findById" resultType="College">
+        SELECT * FROM college WHERE id = #{id}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO college (code, name, dean, phone) VALUES (#{code}, #{name}, #{dean}, #{phone})
+    </insert>
+
+    <update id="update">
+        UPDATE college SET code = #{code}, name = #{name}, dean = #{dean}, phone = #{phone} WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM college WHERE id = #{id}
+    </delete>
+
+    <select id="countMajors" resultType="int">
+        SELECT COUNT(*) FROM major WHERE college_id = #{collegeId}
+    </select>
+
+    <select id="countCourses" resultType="int">
+        SELECT COUNT(*) FROM course WHERE college_id = #{collegeId}
+    </select>
+</mapper>

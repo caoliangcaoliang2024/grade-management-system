@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.jxust.grade.mapper.ClazzMapper">
+
+    <select id="list" resultType="ClassVO">
+        SELECT cl.id, cl.major_id, cl.grade, cl.name, cl.counselor_id, cl.create_time,
+               m.name AS major_name, co.name AS college_name, t.name AS counselor_name,
+               (SELECT COUNT(*) FROM student s WHERE s.class_id = cl.id) AS student_count
+        FROM clazz cl
+        JOIN major m ON cl.major_id = m.id
+        JOIN college co ON m.college_id = co.id
+        LEFT JOIN teacher t ON cl.counselor_id = t.id
+        <where>
+            <if test="majorId != null">AND cl.major_id = #{majorId}</if>
+            <if test="collegeId != null">AND m.college_id = #{collegeId}</if>
+            <if test="keyword != null and keyword != ''">
+                AND (cl.name LIKE CONCAT('%', #{keyword}, '%') OR m.name LIKE CONCAT('%', #{keyword}, '%'))
+            </if>
+        </where>
+        ORDER BY co.id, m.id, cl.grade DESC, cl.id
+    </select>
+
+    <select id="findById" resultType="Clazz">
+        SELECT * FROM clazz WHERE id = #{id}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO clazz (major_id, grade, name, counselor_id)
+        VALUES (#{majorId}, #{grade}, #{name}, #{counselorId})
+    </insert>
+
+    <update id="update">
+        UPDATE clazz SET major_id = #{majorId}, grade = #{grade}, name = #{name}, counselor_id = #{counselorId}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM clazz WHERE id = #{id}
+    </delete>
+
+    <select id="countStudents" resultType="int">
+        SELECT COUNT(*) FROM student WHERE class_id = #{classId}
+    </select>
+</mapper>
